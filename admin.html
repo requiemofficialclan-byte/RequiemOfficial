@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Админка — Requiem</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.login-wrap { max-width:380px; margin:100px auto 0; }
+.a-input { width:100%; background:rgba(5,0,10,0.6); color:var(--text); border:1px solid var(--border); border-radius:12px; padding:0.72rem 1rem; font-size:0.92rem; font-family:inherit; outline:none; transition:border-color 0.18s; margin-top:0.35rem; }
+.a-input:focus { border-color:rgba(232,0,58,0.4); }
+
+.tc { background:var(--card-bg); border:1px solid var(--border); border-radius:14px; padding:1.2rem 1.4rem; margin-bottom:0.9rem; transition:border-color 0.18s; }
+.tc:hover { border-color:var(--border-hover); }
+.tc-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; flex-wrap:wrap; gap:0.4rem; }
+.tc-id   { font-weight:800; font-size:1rem; color:var(--red-light); }
+.tc-meta { font-size:0.8rem; color:var(--text-muted); margin-bottom:0.7rem; }
+
+.status-pill { display:inline-flex; align-items:center; gap:0.3rem; padding:0.18rem 0.7rem; border-radius:999px; font-size:0.74rem; font-weight:700; }
+.sp-pending  { background:rgba(255,179,71,0.1);  color:#ffb347; border:1px solid rgba(255,179,71,0.25); }
+.sp-answered { background:rgba(0,212,170,0.1);   color:#00d4aa; border:1px solid rgba(0,212,170,0.25); }
+.sp-closed   { background:rgba(255,255,255,0.05); color:var(--text-muted); border:1px solid rgba(255,255,255,0.1); }
+
+/* Чат */
+.chat-box {
+  display:flex; flex-direction:column; gap:0.5rem;
+  max-height:260px; overflow-y:auto;
+  padding:0.6rem; margin:0.6rem 0;
+  background:rgba(0,0,0,0.2); border-radius:10px;
+  border:1px solid rgba(255,255,255,0.04);
+}
+.chat-bubble { max-width:88%; padding:0.55rem 0.8rem; border-radius:11px; font-size:0.87rem; line-height:1.5; word-break:break-word; }
+.bubble-user  { align-self:flex-end; background:rgba(232,0,58,0.1); border:1px solid rgba(232,0,58,0.2); color:var(--text); }
+.bubble-admin { align-self:flex-start; background:rgba(0,212,170,0.07); border:1px solid rgba(0,212,170,0.18); color:var(--text); }
+.bubble-meta  { font-size:0.67rem; color:var(--text-muted); margin-bottom:0.2rem; font-weight:600; }
+
+.reply-row { display:flex; gap:0.5rem; align-items:flex-end; margin-top:0.5rem; }
+.reply-in {
+  flex:1; background:rgba(5,0,10,0.6); color:var(--text);
+  border:1px solid var(--border); border-radius:10px;
+  padding:0.58rem 0.85rem; font-size:0.88rem; font-family:inherit;
+  outline:none; resize:none; min-height:40px; transition:border-color 0.18s;
+}
+.reply-in:focus { border-color:rgba(232,0,58,0.4); }
+
+.ftab { padding:0.33rem 0.85rem; border-radius:999px; font-size:0.82rem; font-weight:600; border:1px solid var(--border); background:var(--card-bg); color:var(--text-muted); cursor:pointer; font-family:inherit; transition:all 0.18s; }
+.ftab:hover { color:var(--text); border-color:var(--border-hover); }
+.ftab.active { background:var(--red-subtle); color:var(--red-light); border-color:rgba(232,0,58,0.3); }
+
+.admin-tabs {display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.5rem}
+.admin-tabs button {padding:.65rem 1rem;border-radius:12px;border:1px solid var(--border);background:var(--card-bg);color:var(--text);font:inherit;cursor:pointer}
+.admin-tabs button.active {background:var(--red-subtle);color:var(--red-light);border-color:var(--red-light)}
+.bl-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1rem}
+.bl-label {display:block;font-size:.82rem;color:var(--text-secondary);margin-bottom:.3rem}
+.bl-actions {display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.bl-tags-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem;margin:.6rem 0 1.2rem}
+.bl-tag-option {display:flex;gap:.5rem;align-items:center;font-size:.83rem;color:var(--text-secondary)}
+.bl-entry {border:1px solid var(--border);padding:1rem;border-radius:12px;margin-bottom:.6rem;display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
+.bl-notice {font-size:.84rem;color:var(--text-secondary);line-height:1.5;margin-bottom:1rem}
+.bl-hint {font-size:.8rem;color:var(--text-muted)}
+.bl-message {min-height:1.2rem;margin:.6rem 0;font-size:.85rem;color:#00d4aa}
+.bl-message.error {color:var(--red-light)}
+</style>
+</head>
+<body>
+<div class="progress-bar" id="progressBar"></div>
+
+<header>
+  <div class="container">
+    <div class="site-brand"><span class="brand-icon">⚔️</span><span class="brand-name">Requiem</span></div>
+    <nav class="main-nav">
+      <a href="index.html" class="nav-link">← На сайт</a>
+      <a href="admin.html" class="nav-link active">⚙️ Админка</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div id="loginSection">
+    <div class="login-wrap">
+      <div class="card">
+        <h2 class="card-title"><span class="icon">🔐</span>Вход</h2>
+        <p style="font-size:0.87rem;color:var(--text-secondary);margin-bottom:1rem;">Только для администрации Requiem.</p>
+        <div style="margin-bottom:0.8rem;">
+          <label class="f-label" style="font-size:0.8rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Email</label>
+          <input type="email" id="adminEmail" class="a-input" placeholder="admin@requiem.gg">
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label class="f-label" style="font-size:0.8rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Пароль</label>
+          <input type="password" id="adminPass" class="a-input" placeholder="••••••••">
+        </div>
+        <div id="loginErr" style="color:var(--red-light);font-size:0.84rem;margin-bottom:0.7rem;display:none;"></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doLogin()">Войти</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="adminPanel" style="display:none;">
+    <div class="container">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.2rem;flex-wrap:wrap;gap:0.8rem;">
+        <div>
+          <h1 style="font-size:1.5rem;font-weight:800;" id="adminHeading">Панель управления</h1>
+          <div id="adminUser" style="font-size:0.78rem;color:var(--text-muted);margin-top:0.15rem;"></div>
+        </div>
+        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <span id="statsEl" style="font-size:0.82rem;color:var(--text-muted);"></span>
+          <button class="btn btn-ghost" onclick="loadTickets()" style="padding:0.38rem 0.85rem;font-size:0.82rem;">🔄</button>
+          <button class="btn btn-ghost" onclick="doLogout()" style="padding:0.38rem 0.85rem;font-size:0.82rem;">Выйти</button>
+        </div>
+      </div>
+
+      <div class="admin-tabs">
+        <button id="tabTickets" class="active" onclick="setAdminTab('tickets')">💬 Заявки поддержки</button>
+        <button id="tabBlacklist" onclick="setAdminTab('blacklist')">⛔ Чёрный список</button>
+        <button id="tabNews" onclick="setAdminTab('news')">📰 Новости</button>
+        <button id="tabHistory" onclick="setAdminTab('history')">📜 История действий</button>
+      </div>
+      <div id="ticketSection">
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.1rem;">
+        <button class="ftab active" onclick="setFilter('all',this)">Все</button>
+        <button class="ftab" onclick="setFilter('pending',this)">⏳ Ожидают</button>
+        <button class="ftab" onclick="setFilter('answered',this)">✅ Отвечено</button>
+        <button class="ftab" onclick="setFilter('closed',this)">🔒 Закрыто</button>
+      </div>
+
+      <div id="ticketsList"></div>
+      </div>
+      <section id="blacklistAdminSection" style="display:none">
+        <div class="card">
+          <h2 class="card-title">⛔ Управление чёрным списком</h2>
+          <p class="bl-notice">Добавляй людей, меняй причины, статусы и теги. После сохранения изменения появляются на публичной странице ЧС. Сохранение требует прав записи в Firestore.</p>
+          <div class="bl-actions" style="margin-bottom:1rem">
+            <button class="btn btn-primary" onclick="newBlacklistEntry()">＋ Добавить человека</button>
+            <button class="btn btn-ghost" onclick="exportBlacklist()">⬇ Скачать JSON</button>
+            <button class="btn btn-ghost" onclick="importBlacklist()">⬆ Загрузить JSON</button>
+            <input type="file" accept=".json,application/json" id="blImportFile" hidden>
+          </div>
+          <div id="blMessage" class="bl-message" role="status" aria-live="polite"></div>
+          <p id="blSource" class="bl-hint">Загрузка записей...</p>
+          <input class="a-input" id="blSearch" placeholder="Поиск по нику или Discord ID" style="margin:.7rem 0 1rem">
+          <div id="blList"></div>
+        </div>
+        <div class="card" id="blEditor" style="display:none;margin-top:1rem">
+          <h2 class="card-title" id="blEditorTitle">Добавить человека</h2>
+          <form id="blForm">
+            <div class="bl-grid">
+              <div><label class="bl-label" for="blId">Discord ID</label><input id="blId" class="a-input" required pattern="[0-9]{15,22}" maxlength="22" inputmode="numeric" placeholder="123456789012345678"></div>
+              <div><label class="bl-label" for="blName">Никнейм</label><input id="blName" class="a-input" required maxlength="120" placeholder="@nickname"></div>
+              <div><label class="bl-label" for="blDate">Дата внесения в ЧС</label><input id="blDate" class="a-input" type="date" required></div>
+              <div><label class="bl-label" for="blStatus">Статус</label><select id="blStatus" class="a-input">
+                <option value="in_blacklist">⛔ В ЧС</option><option value="review">⏳ Ожидает решения</option><option value="will_remove">✅ Будет исключён из ЧС</option><option value="stays">🔒 Останется в ЧС</option>
+              </select></div>
+            </div>
+            <label class="bl-label" for="blReason">Причина</label><textarea id="blReason" class="a-input" required maxlength="1500" rows="3" style="resize:vertical"></textarea>
+            <label class="bl-label" for="blStatusNote" style="margin-top:.9rem">Комментарий к статусу (необязательно)</label><input id="blStatusNote" class="a-input" maxlength="500" placeholder="Апелляция рассматривается...">
+            <p class="bl-label" style="margin-top:1rem">Теги нарушений</p>
+            <div id="blTagChoices" class="bl-tags-grid"></div>
+            <div class="bl-actions">
+              <button type="submit" class="btn btn-primary" id="blSaveBtn">💾 Сохранить на сайте</button>
+              <button type="button" class="btn btn-ghost" onclick="closeBlacklistEditor()">Отмена</button>
+            </div>
+          </form>
+        </div>
+      </section>
+      <section id="newsAdminSection" style="display:none">
+        <div class="card"><h2 class="card-title">📰 Управление новостями</h2><p class="bl-notice">Добавляй, изменяй и удаляй новости. Изменения сразу появятся на странице новостей.</p>
+          <button class="btn btn-primary" onclick="newNewsItem()">＋ Добавить новость</button><p class="bl-hint" id="newsAdminMsg" role="status"></p><div id="adminNewsList"></div>
+        </div><div class="card" id="newsEditor" style="display:none;margin-top:1rem"><h2 class="card-title" id="newsEditorTitle">Новость</h2>
+          <form id="newsForm"><label class="bl-label">Заголовок</label><input class="a-input" id="newsTitle" required maxlength="180">
+          <div class="bl-grid"><div><label class="bl-label">Дата</label><input class="a-input" id="newsDate" type="date" required></div><div><label class="bl-label">Категория</label><select class="a-input" id="newsCategory"><option value="update">Обновление</option><option value="recruit">Набор</option><option value="event">Событие</option><option value="important">Важное</option></select></div></div>
+          <label class="bl-label">Короткое описание</label><textarea class="a-input" id="newsShort" maxlength="600" required rows="2"></textarea>
+          <label class="bl-label">Полный текст</label><textarea class="a-input" id="newsContent" maxlength="15000" required rows="6"></textarea>
+          <label class="bl-label">Ссылка на изображение (необязательно)</label><input class="a-input" id="newsImage" maxlength="1000" placeholder="https://...">
+          <div class="bl-actions"><button class="btn btn-primary" type="submit">💾 Сохранить</button><button type="button" class="btn btn-ghost" onclick="closeNewsEditor()">Отмена</button></div></form></div></section>
+      <section id="historyAdminSection" style="display:none"><div class="card"><h2 class="card-title">📜 История действий</h2><p class="bl-notice">Записи о действиях администраторов сохраняются отдельно. Нельзя удалить их через панель.</p><div id="historyList">Открой раздел для загрузки.</div></div></section>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+import { getFirestore, collection, query, orderBy, doc, updateDoc, arrayUnion, onSnapshot, getDoc, setDoc, getDocs, writeBatch, limit }
+  from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDA-Zg7z8_SH-1cvd7MMw75q5tkXzScmDI",
+  authDomain: "supportrequiem-4481f.firebaseapp.com",
+  projectId: "supportrequiem-4481f",
+  storageBucket: "supportrequiem-4481f.firebasestorage.app",
+  messagingSenderId: "554859594853",
+  appId: "1:554859594853:web:908c519dbe00543ff2328c"
+};
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+let allTickets = [];
+let currentFilter = 'all';
+let ticketsUnsub = null;
+let blEntries = [];
+let blEditingId = null;
+let blLoaded = false;
+const blDoc = doc(db, 'site_data', 'blacklist');
+const BL_TAGS = {
+ 'dox':'Доксинг','threats':'Угрозы','scam':'Мошенничество','raid':'Рейд',
+ 'betrayal':'Предательство','sabotage':'Саботаж','ban-evasion':'Обход наказания',
+ 'toxic':'Токсичность','provocation':'Провокации','spam':'Спам','admin-ignore':'Игнор администрации',
+ 'staff-disrespect':'Неуважение к администрации','reputation':'Вред репутации',
+ 'repeat':'Повторные нарушения','severe':'Грубое нарушение','alt':'Альт-аккаунт'
+};
+const BL_STATUSES = {in_blacklist:'⛔ В ЧС',review:'⏳ Ожидает решения',will_remove:'✅ Будет исключён из ЧС',stays:'🔒 Останется в ЧС'};
+const blEsc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const blDateToISO = s => {const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s||'');return m?`${m[3]}-${m[2]}-${m[1]}`:''};
+const blDateFromISO = s => {const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?`${m[3]}.${m[2]}.${m[1]}`:''};
+function blNotice(msg, error=false){const el=document.getElementById('blMessage');el.textContent=msg;el.classList.toggle('error',error)}
+window.setAdminTab = function(tab) {
+ const isBL=tab==='blacklist';
+ for(const [key,id] of Object.entries({tickets:'ticketSection',blacklist:'blacklistAdminSection',news:'newsAdminSection',history:'historyAdminSection'}))document.getElementById(id).style.display=key===tab?'block':'none';
+ for(const [key,id] of Object.entries({tickets:'tabTickets',blacklist:'tabBlacklist',news:'tabNews',history:'tabHistory'}))document.getElementById(id).classList.toggle('active',key===tab);
+ document.getElementById('statsEl').style.display=tab==='tickets'?'':'none';
+ if(isBL&&!blLoaded)loadAdminBlacklist();
+ if(tab==='news')loadAdminNews();
+ if(tab==='history')loadHistory();
+};
+async function loadAdminBlacklist() {
+ try {
+  const snap=await getDoc(blDoc);
+  if(snap.exists()) {blEntries=snap.data().entries||[];document.getElementById('blSource').textContent='Источник: Firebase — изменения сохраняются на сайте.'}
+  else {
+   const resp=await fetch('blacklist.json',{cache:'no-store'});
+   if(!resp.ok) throw new Error('Не удалось загрузить blacklist.json');
+   blEntries=await resp.json();
+   document.getElementById('blSource').textContent='Источник: blacklist.json. При первом сохранении список будет перенесён в Firebase.';
+  }
+  if(!Array.isArray(blEntries)) throw new Error('Неверный формат данных');
+  blLoaded=true;renderAdminBlacklist();
+ } catch(e) {blNotice('Ошибка загрузки: '+e.message,true)}
+}
+function renderAdminBlacklist() {
+ const needle=document.getElementById('blSearch').value.toLowerCase().trim();
+ const filtered=blEntries.filter(x=>[x.id,x.username,x.reason].some(v=>String(v||'').toLowerCase().includes(needle)));
+ document.getElementById('blList').innerHTML=filtered.length?filtered.map(e=>`<div class="bl-entry">
+  <div><strong>${blEsc(e.username)}</strong> <span class="bl-hint">${blEsc(e.id)}</span><div class="bl-hint">${blEsc(BL_STATUSES[e.status]||BL_STATUSES.in_blacklist)} · ${blEsc(e.date)} · ${(e.tags||[]).map(v=>blEsc(BL_TAGS[v]||v)).join(', ')}</div></div>
+  <div class="bl-actions"><button class="btn btn-ghost" data-bl-edit="${blEsc(e.id)}">✏️ Изменить</button><button class="btn btn-ghost" data-bl-delete="${blEsc(e.id)}">🗑 Удалить</button></div></div>`).join(''):'<p class="bl-hint">Записей не найдено.</p>';
+}
+document.getElementById('blSearch').addEventListener('input',renderAdminBlacklist);
+document.getElementById('blList').addEventListener('click',e=>{
+ const edit=e.target.closest('[data-bl-edit]');const del=e.target.closest('[data-bl-delete]');
+ if(edit) window.editBlacklistEntry(edit.dataset.blEdit);
+ if(del) window.deleteBlacklistEntry(del.dataset.blDelete);
+});
+function openBlEditor(entry) {
+ blEditingId=entry?.id??null;
+ document.getElementById('blEditor').style.display='block';
+ document.getElementById('blEditorTitle').textContent=entry?'Изменить запись':'Добавить человека';
+ document.getElementById('blForm').reset();
+ document.getElementById('blId').value=entry?.id||'';
+ document.getElementById('blName').value=entry?.username||'';
+ document.getElementById('blDate').value=blDateToISO(entry?.date)||new Date().toLocaleDateString('en-CA');
+ document.getElementById('blStatus').value=BL_STATUSES[entry?.status]?entry.status:'in_blacklist';
+ document.getElementById('blReason').value=entry?.reason||'';
+ document.getElementById('blStatusNote').value=entry?.status_note||'';
+ const tags=entry?.tags||[];
+ document.getElementById('blTagChoices').innerHTML=Object.entries(BL_TAGS).map(([k,label])=>`<label class="bl-tag-option"><input type="checkbox" value="${k}" ${tags.includes(k)?'checked':''}> ${blEsc(label)}</label>`).join('');
+ document.getElementById('blEditor').scrollIntoView({behavior:'smooth',block:'start'});
+}
+window.newBlacklistEntry=()=>openBlEditor(null);
+window.editBlacklistEntry=id=>openBlEditor(blEntries.find(e=>e.id===id));
+window.closeBlacklistEditor=()=>{document.getElementById('blEditor').style.display='none';blEditingId=null};
+async function persistBlacklist(entries, action='Изменение чёрного списка',target='blacklist') {
+ const button=document.getElementById('blSaveBtn');button.disabled=true;
+ try {
+  const batch=writeBatch(db);batch.set(blDoc,{entries,updatedAt:Date.now(),updatedBy:auth.currentUser?.uid||''});addLogToBatch(batch,action,target);await batch.commit();
+  blEntries=entries;blLoaded=true;
+  document.getElementById('blSource').textContent='Источник: Firebase — изменения сохраняются на сайте.';
+  renderAdminBlacklist();blNotice('✅ Изменения сохранены в Firebase и доступны на странице ЧС.');return true;
+ }catch(e){blNotice('Ошибка сохранения: '+e.message+'. Проверь права Firestore.',true);return false}
+ finally{button.disabled=false}
+}
+document.getElementById('blForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const id=document.getElementById('blId').value.trim();
+ const entry={id,username:document.getElementById('blName').value.trim(),date:blDateFromISO(document.getElementById('blDate').value),reason:document.getElementById('blReason').value.trim(),status:document.getElementById('blStatus').value,tags:[...document.querySelectorAll('#blTagChoices input:checked')].map(el=>el.value)};
+ const note=document.getElementById('blStatusNote').value.trim();if(note)entry.status_note=note;
+ if(!/^\d{15,22}$/.test(id)||!entry.username||!entry.reason||!entry.date){blNotice('Проверь ID, ник, дату и причину.',true);return}
+ if(blEntries.some(x=>x.id===id&&x.id!==blEditingId)){blNotice('Такой Discord ID уже есть в списке.',true);return}
+ const next=blEditingId?blEntries.map(x=>x.id===blEditingId?entry:x):[entry,...blEntries];
+ if(await persistBlacklist(next,blEditingId?'Изменена запись ЧС':'Добавлена запись ЧС',id))window.closeBlacklistEditor();
+});
+window.deleteBlacklistEntry=async id=>{
+ const e=blEntries.find(x=>x.id===id);if(!e)return;
+ if(!confirm(`Удалить ${e.username} (${id}) из ЧС?`))return;
+ if(await persistBlacklist(blEntries.filter(x=>x.id!==id),'Удалена запись ЧС',id))window.closeBlacklistEditor();
+};
+window.exportBlacklist=()=>{
+ const blob=new Blob([JSON.stringify(blEntries,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='blacklist.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+window.importBlacklist=()=>document.getElementById('blImportFile').click();
+document.getElementById('blImportFile').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(!Array.isArray(data)||data.some(x=>!x||!/^\d{15,22}$/.test(String(x.id||''))||typeof x.username!=='string'||typeof x.reason!=='string'||!Array.isArray(x.tags)))throw new Error('Неверная структура JSON');
+  if(new Set(data.map(x=>String(x.id))).size!==data.length)throw new Error('Повторяющиеся Discord ID');
+  if(confirm(`Заменить текущий список (${blEntries.length}) записями из файла (${data.length})?`))await persistBlacklist(data);
+ }catch(err){blNotice('Импорт не удался: '+err.message,true)}
+ e.target.value='';
+});
+
+function isAdminMessage(m) {
+  return m.author === 'admin' || m.from === 'admin';
+}
+
+function saveReplyDrafts() {
+  const drafts = {};
+  document.querySelectorAll('.reply-in').forEach(el => {
+    const id = el.id.replace('ans-', '');
+    if (el.value) drafts[id] = el.value;
+  });
+  return drafts;
+}
+
+function restoreReplyDrafts(drafts) {
+  Object.entries(drafts).forEach(([id, val]) => {
+    const el = document.getElementById('ans-' + id);
+    if (el) el.value = val;
+  });
+}
+
+function fmtTime(ts) {
+  if (!ts) return '';
+  return new Date(typeof ts === 'object' && ts.seconds ? ts.seconds*1000 : ts)
+    .toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+
+onAuthStateChanged(auth, user => {
+  if (user) {
+    document.getElementById('loginSection').style.display = 'none';
+    document.getElementById('adminPanel').style.display = 'block';
+    document.getElementById('adminUser').textContent = '👤 ' + user.email;
+    subscribeTickets();
+  } else {
+    if (ticketsUnsub) {
+      ticketsUnsub();
+      ticketsUnsub = null;
+    }
+    document.getElementById('loginSection').style.display = 'block';
+    document.getElementById('adminPanel').style.display = 'none';
+  }
+});
+
+window.doLogin = async function() {
+  const email = document.getElementById('adminEmail').value.trim();
+  const pass  = document.getElementById('adminPass').value;
+  const err   = document.getElementById('loginErr');
+  err.style.display = 'none';
+  if (!email || !pass) { err.textContent='Заполни email и пароль'; err.style.display='block'; return; }
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+  } catch(e) {
+    const msgs = { 'auth/invalid-credential':'Неверный email или пароль', 'auth/too-many-requests':'Слишком много попыток. Подожди.' };
+    err.textContent = msgs[e.code] || 'Ошибка: ' + e.message;
+    err.style.display = 'block';
+  }
+};
+
+window.doLogout = () => signOut(auth);
+document.getElementById('adminPass').addEventListener('keydown', e => { if (e.key==='Enter') window.doLogin(); });
+
+function subscribeTickets() {
+  const list = document.getElementById('ticketsList');
+  list.innerHTML = '<p style="color:var(--text-muted);font-size:0.88rem;">Загрузка...</p>';
+
+  if (ticketsUnsub) ticketsUnsub();
+
+  ticketsUnsub = onSnapshot(
+    query(collection(db, 'tickets'), orderBy('createdAt', 'desc')),
+    snap => {
+      const drafts = saveReplyDrafts();
+      allTickets = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
+      updateStats();
+      renderTickets();
+      restoreReplyDrafts(drafts);
+    },
+    err => {
+      list.innerHTML = '<p style="color:var(--red-light);">Ошибка: ' + err.message + '</p>';
+    }
+  );
+}
+
+window.loadTickets = subscribeTickets;
+
+function updateStats() {
+  const p = allTickets.filter(t=>t.status==='pending').length;
+  const a = allTickets.filter(t=>t.status==='answered').length;
+  document.getElementById('statsEl').textContent = `Всего: ${allTickets.length} · Ожидают: ${p} · Отвечено: ${a}`;
+}
+
+window.setFilter = function(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.ftab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTickets();
+};
+
+const statusMap = {
+  pending:  { cls:'sp-pending',  label:'⏳ Ожидает' },
+  answered: { cls:'sp-answered', label:'✅ Отвечено' },
+  closed:   { cls:'sp-closed',   label:'🔒 Закрыто' },
+};
+
+function renderTickets() {
+  const list     = document.getElementById('ticketsList');
+  const filtered = currentFilter==='all' ? allTickets : allTickets.filter(t=>t.status===currentFilter);
+
+  if (!filtered.length) { list.innerHTML='<p style="color:var(--text-muted);font-size:0.88rem;">Заявок нет.</p>'; return; }
+
+  list.innerHTML = filtered.map(t => {
+    const s    = statusMap[t.status] || statusMap.pending;
+    const date = fmtTime(t.createdAt);
+    const msgs = Array.isArray(t.messages)?t.messages:[];
+
+    const chatHtml = msgs.length
+      ? msgs.map(m => `
+          <div class="chat-bubble ${isAdminMessage(m) ? 'bubble-admin' : 'bubble-user'}">
+            <div class="bubble-meta">${isAdminMessage(m) ? '⚜️ Администрация' : '👤 '+blEsc(m.nick||t.nick)} · ${fmtTime(m.time)}</div>
+            ${blEsc(m.text).replace(/\n/g,'<br>')}
+          </div>`).join('')
+      : '<p style="color:var(--text-muted);font-size:0.82rem;">Нет сообщений</p>';
+
+    return `
+    <div class="tc">
+      <div class="tc-head">
+        <span class="tc-id">${blEsc(t.ticketId)}</span>
+        <div style="display:flex;gap:0.5rem;align-items:center;">
+          <span class="status-pill ${s.cls}">${s.label}</span>
+          <span style="font-size:0.75rem;color:var(--text-muted);">${date}</span>
+        </div>
+      </div>
+      <div class="tc-meta">
+        👤 <strong style="color:var(--text);">${blEsc(t.nick)}</strong>
+        ${t.discordId ? `· 🆔 <code style="background:rgba(255,255,255,0.05);padding:0.08rem 0.4rem;border-radius:4px;font-size:0.78rem;">${blEsc(t.discordId)}</code>` : ''}
+        · 📂 ${blEsc(t.category)}
+      </div>
+      <div class="chat-box" id="cb-${t._id}">${chatHtml}</div>
+      <div class="reply-row">
+        <textarea class="reply-in" id="ans-${t._id}" placeholder="Написать ответ..." rows="2"></textarea>
+        <button class="btn btn-primary" style="padding:0.52rem 0.9rem;font-size:0.82rem;white-space:nowrap;" onclick="sendReply('${t._id}')">
+          Ответить
+        </button>
+      </div>
+      ${t.status!=='closed' ? `<button class="btn btn-ghost" style="margin-top:0.5rem;padding:0.35rem 0.85rem;font-size:0.8rem;" onclick="closeTicket('${t._id}')">🔒 Закрыть заявку</button>` : ''}
+    </div>`;
+  }).join('');
+
+  // Скролл чатов вниз
+  filtered.forEach(t => {
+    const cb = document.getElementById('cb-' + t._id);
+    if (cb) cb.scrollTop = cb.scrollHeight;
+  });
+}
+
+window.sendReply = async function(docId) {
+  const text = document.getElementById('ans-' + docId).value.trim();
+  if (!text) return;
+  if(text.length>2000){alert('Ответ слишком длинный (до 2000 символов).');return;}
+  try {
+    const batch=writeBatch(db);batch.update(doc(db,'tickets',docId),{messages:arrayUnion({author:'admin',nick:'Администрация',text,time:Date.now()}),status:'answered'});addLogToBatch(batch,'Ответ в заявке',docId);await batch.commit();
+    const input = document.getElementById('ans-' + docId);
+    if (input) input.value = '';
+  } catch(e) { alert('Ошибка: ' + e.message); }
+};
+
+window.closeTicket = async function(docId) {
+  try {
+    const batch=writeBatch(db);batch.update(doc(db,'tickets',docId),{status:'closed'});addLogToBatch(batch,'Закрыта заявка',docId);await batch.commit();
+  } catch(e) { alert('Ошибка: ' + e.message); }
+};
+
+// Журнал создаётся в той же пакетной записи, что и действие.
+function addLogToBatch(batch, action, target) {
+ const user=auth.currentUser;
+ if(!user)throw new Error('Требуется вход администратора');
+ batch.set(doc(collection(db,'admin_logs')),{action,target:String(target),actorUid:user.uid,actorEmail:user.email||'',createdAt:Date.now()});
+}
+const newsDoc=doc(db,'site_data','news');
+let adminNews=[],editingNewsId=null,newsLoaded=false;
+const newsCategories=['update','recruit','event','important'];
+async function loadAdminNews(){
+ const msg=document.getElementById('newsAdminMsg');
+ try{
+  const snap=await getDoc(newsDoc);
+  if(snap.exists()){adminNews=snap.data().entries||[]}
+  else {const res=await fetch('news.json',{cache:'no-store'});if(!res.ok)throw new Error('news.json не загружен');adminNews=await res.json()}
+  if(!Array.isArray(adminNews))throw new Error('Неверный формат новостей');newsLoaded=true;renderAdminNews();msg.textContent='Новости загружены.';
+ }catch(e){msg.textContent='Ошибка: '+e.message}
+}
+function renderAdminNews(){
+ document.getElementById('adminNewsList').innerHTML=adminNews.length?adminNews.map(n=>`<div class="bl-entry"><div><strong>${blEsc(n.title)}</strong><div class="bl-hint">${blEsc(n.date)} · ${blEsc(n.category)}</div></div><div class="bl-actions"><button class="btn btn-ghost" data-news-edit="${blEsc(n.id)}">✏️ Изменить</button><button class="btn btn-ghost" data-news-del="${blEsc(n.id)}">🗑 Удалить</button></div></div>`).join(''):'<p class="bl-hint">Новостей пока нет.</p>';
+}
+document.getElementById('adminNewsList').addEventListener('click',e=>{
+ const a=e.target.closest('[data-news-edit]'),b=e.target.closest('[data-news-del]');
+ if(a)window.editNewsItem(a.dataset.newsEdit);if(b)window.deleteNewsItem(b.dataset.newsDel);
+});
+function showNewsEditor(item){editingNewsId=item?String(item.id):null;
+ document.getElementById('newsForm').reset();document.getElementById('newsEditor').style.display='block';
+ document.getElementById('newsEditorTitle').textContent=item?'Изменить новость':'Добавить новость';
+ document.getElementById('newsTitle').value=item?.title||'';
+ document.getElementById('newsDate').value=item?.date?blDateToISO(item.date):new Date().toLocaleDateString('en-CA');
+ document.getElementById('newsCategory').value=newsCategories.includes(item?.category)?item.category:'update';
+ for(const k of ['short','content','image'])document.getElementById('news'+k[0].toUpperCase()+k.slice(1)).value=item?.[k]||'';
+ document.getElementById('newsEditor').scrollIntoView({behavior:'smooth'});
+}
+window.newNewsItem=()=>showNewsEditor(null);
+window.editNewsItem=id=>{const item=adminNews.find(n=>String(n.id)===id);if(item)showNewsEditor(item)};
+window.closeNewsEditor=()=>{editingNewsId=null;document.getElementById('newsEditor').style.display='none'};
+async function saveNews(entries,action,target){
+ const batch=writeBatch(db);batch.set(newsDoc,{entries,updatedAt:Date.now(),updatedBy:auth.currentUser?.uid||''});addLogToBatch(batch,action,target);await batch.commit();adminNews=entries;renderAdminNews();document.getElementById('newsAdminMsg').textContent='✅ Изменения опубликованы.';
+}
+document.getElementById('newsForm').addEventListener('submit',async e=>{
+ e.preventDefault();const btn=e.submitter;btn.disabled=true;
+ try{
+  const image=document.getElementById('newsImage').value.trim();if(image&&!/^https:\/\//i.test(image))throw new Error('Ссылка на изображение должна начинаться с https://');
+  const id=editingNewsId||String(Date.now())+'-'+Math.random().toString(36).slice(2,8);
+  const item={id,title:document.getElementById('newsTitle').value.trim(),date:blDateFromISO(document.getElementById('newsDate').value),category:document.getElementById('newsCategory').value,short:document.getElementById('newsShort').value.trim(),content:document.getElementById('newsContent').value.trim(),image};
+  if(!item.title||!item.short||!item.content||!item.date)throw new Error('Заполни все обязательные поля');
+  const entries=editingNewsId?adminNews.map(n=>String(n.id)===editingNewsId?item:n):[item,...adminNews];
+  await saveNews(entries,editingNewsId?'Изменена новость':'Добавлена новость',id);window.closeNewsEditor();
+ }catch(err){document.getElementById('newsAdminMsg').textContent='Ошибка: '+err.message}finally{btn.disabled=false}
+});
+window.deleteNewsItem=async id=>{
+ const item=adminNews.find(n=>String(n.id)===id);if(!item||!confirm('Удалить новость «'+item.title+'»?'))return;
+ try{await saveNews(adminNews.filter(n=>String(n.id)!==id),'Удалена новость',id)}catch(e){document.getElementById('newsAdminMsg').textContent='Ошибка: '+e.message}
+};
+async function loadHistory(){
+ const el=document.getElementById('historyList');el.textContent='Загрузка истории...';
+ try{const snap=await getDocs(query(collection(db,'admin_logs'),orderBy('createdAt','desc'),limit(100)));
+  el.innerHTML=snap.empty?'<p class="bl-hint">История пока пуста.</p>':snap.docs.map(d=>{const a=d.data();return `<div class="bl-entry"><div><strong>${blEsc(a.action)}</strong><div class="bl-hint">${blEsc(a.target)} · ${blEsc(a.actorEmail||a.actorUid)} · ${blEsc(fmtTime(a.createdAt))}</div></div></div>`}).join('');
+ }catch(e){el.textContent='Не удалось загрузить историю: '+e.message}
+}
+
+</script>
+<script src="script.js"></script>
+</body>
+</html>
